@@ -6,6 +6,7 @@ mod money;
 mod store;
 mod sync;
 mod types;
+mod update;
 
 use commands::AppState;
 use db::Ledger;
@@ -71,7 +72,10 @@ pub fn run() {
             commands::list_backups,
             commands::restore_backup,
             commands::mark_startup,
-            commands::day_balance
+            commands::day_balance,
+            commands::app_version,
+            commands::check_update,
+            commands::install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -10,7 +10,7 @@
   let boot = $state<Bootstrap | null>(null);
   let monthView = $state<MonthView | null>(null);
   let yearView = $state<YearView | null>(null);
-  let screen = $state<"month" | "year" | "hobby" | "utility" | "accounts" | "categories" | "rates" | "import" | "backup">("month");
+  let screen = $state<"month" | "year" | "hobby" | "utility" | "accounts" | "categories" | "rates" | "import" | "backup" | "update">("month");
   let view = $state<"single" | "side-by-side">("single");
   let year = $state(new Date().getFullYear());
   let month = $state(new Date().getMonth() + 1);
@@ -53,6 +53,9 @@
   let hobbyLineFocus = $state<string | null>(null);
   let hobbyTableFocus = $state<string | null>(null);
   let utilityFocus = $state<string | null>(null);
+  let appVersion = $state("");
+  let updateBusy = $state(false);
+  let updateInfo = $state<{ current: string; latest: string; available: boolean; notes: string; downloadUrl: string; fileName: string } | null>(null);
 
   const accounts = $derived((boot?.accounts ?? []).filter((a) => !a.hidden && !a.deleted));
   const categories = $derived((boot?.categories ?? []).filter((c) => !c.hidden && !c.deleted));
@@ -124,6 +127,7 @@
       await reloadMonth();
       await invoke("mark_startup", { ms: Math.round(performance.now() - started) });
       boot = await invoke<Bootstrap>("bootstrap");
+      appVersion = await invoke<string>("app_version");
     } catch (error) {
       hint = String(error);
     }
@@ -600,6 +604,51 @@
     await invoke("remove_currency", { currency });
     await refreshBoot();
   }
+
+  async function openUpdate() {
+    screen = "update";
+    hint = "";
+    status = "";
+    await checkForUpdate(true);
+  }
+
+  async function checkForUpdate(installIfAvailable = false) {
+    updateBusy = true;
+    hint = "";
+    try {
+      if (!appVersion) appVersion = await invoke<string>("app_version");
+      const latest = await invoke<{ current: string; latest: string; available: boolean; notes: string; downloadUrl: string; fileName: string }>("check_update");
+      updateInfo = latest;
+      if (latest.available) {
+        status = `Version ${latest.latest} is available.`;
+        if (installIfAvailable) {
+          await installLatest();
+          return;
+        }
+      } else {
+        status = `MoneyLog ${latest.current} is up to date.`;
+      }
+    } catch (error) {
+      updateInfo = null;
+      hint = String(error);
+    } finally {
+      updateBusy = false;
+    }
+  }
+
+  async function installLatest() {
+    if (!updateInfo?.available) return;
+    updateBusy = true;
+    hint = "";
+    status = `Downloading MoneyLog ${updateInfo.latest}…`;
+    try {
+      await invoke("install_update", { downloadUrl: updateInfo.downloadUrl, fileName: updateInfo.fileName });
+    } catch (error) {
+      hint = String(error);
+      status = "";
+      updateBusy = false;
+    }
+  }
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") { editing = null; hideNoteSuggest(); clearPieFocus(); clearChartFocus(); } }} />
@@ -629,6 +678,7 @@
       <button onclick={chooseExcelImport}>Import Excel</button>
       <button onclick={chooseExport}>Export</button>
       <button aria-pressed={screen === "backup"} onclick={openBackup}>Backup</button>
+      <button aria-pressed={screen === "update"} onclick={openUpdate}>Update</button>
     </aside>
   {#if screen === "month"}
   <div class="work">
@@ -1193,6 +1243,18 @@
             <tr><td>{item.name}</td><td><button onclick={async () => { await invoke("restore_backup", { path: item.path }); await refreshBoot(); status = "Restored the backup."; }}>Restore</button></td></tr>
           {/each}
         </table>
+      {:else if screen === "update"}
+        <h1>Update</h1>
+        <p>Current version: {appVersion || updateInfo?.current || "…"}</p>
+        {#if updateInfo}
+          <p>Latest version: {updateInfo.latest}</p>
+          {#if updateInfo.notes}<p>{updateInfo.notes}</p>{/if}
+        {/if}
+        <p>The ledger stays in the same folder. The app closes while the installer replaces the program files, then opens again.</p>
+        {#if hint}<p class="hint">{hint}</p>{:else if status}<p>{status}</p>{/if}
+        <div class="stack">
+          <button class="primary" disabled={updateBusy} onclick={() => checkForUpdate(true)}>{updateBusy ? "Updating…" : "Update"}</button>
+        </div>
       {/if}
     </div>
   {/if}

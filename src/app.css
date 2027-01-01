@@ -121,6 +121,7 @@ circle.on { stroke: #23211e; stroke-width: 2; }
 .stack { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 16px; }
 .emoji { width: 64px; text-align: center; }
 .primary { background: #0c5c46; color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; min-height: 30px; }
+.primary:disabled { opacity: 0.6; cursor: default; }
 .danger { background: none; border: 0; color: #b02a12; }
 .openline { display: flex; gap: 8px; align-items: center; margin-top: 6px; color: #6d685e; font-size: 12px; }
 .openfoot { margin: 8px 0 10px; flex: none; }

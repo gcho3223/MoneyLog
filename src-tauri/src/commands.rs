@@ -4,6 +4,7 @@ use crate::import;
 use crate::store;
 use crate::sync;
 use crate::types::*;
+use crate::update::{self, UpdateInfo};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::State;
@@ -269,4 +270,29 @@ pub fn mark_startup(state: State<AppState>, ms: i64) -> Result<(), String> {
 #[tauri::command]
 pub fn day_balance(state: State<AppState>, account_id: String, year: i64, month: i64, day: i64) -> Result<i64, String> {
     with_ledger(&state, |ledger| calc::day_balance(ledger, &account_id, year, month, day))
+}
+
+#[tauri::command]
+pub fn app_version() -> String {
+    update::current_version()
+}
+
+#[tauri::command]
+pub async fn check_update() -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(update::check_update)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle, state: State<'_, AppState>, download_url: String, file_name: String) -> Result<(), String> {
+    {
+        let ledger = state.ledger.lock().map_err(|_| "Could not open the ledger.".to_string())?;
+        let _ = sync::write_device_file(&ledger);
+    }
+    tauri::async_runtime::spawn_blocking(move || update::install_update(&download_url, &file_name))
+        .await
+        .map_err(|error| error.to_string())??;
+    app.exit(0);
+    Ok(())
 }

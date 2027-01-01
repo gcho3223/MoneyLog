@@ -14,3 +14,7 @@ MoneyLog is a household ledger for recording spending and checking how much was 
 ## Where data is saved
 
 The ledger is saved in the `가계부/MoneyLog` folder on the desktop. Backups are in the `backups` folder inside it.
+
+## Updates
+
+Open **Update** in the left menu, then install the latest GitHub release. The ledger stays in the same folder. Versions before the Update button still need one manual install of a newer setup file. After that, later versions can be installed from inside the app.
