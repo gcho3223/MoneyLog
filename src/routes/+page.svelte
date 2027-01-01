@@ -316,7 +316,7 @@
 
   async function submit(event: Event) {
     event.preventDefault();
-    if (!account && view === "single") { hint = "Add an account or import Excel first."; return; }
+    if (!account && view === "single") { hint = "Add an account or import a ledger file first."; return; }
     const target = view === "single" ? accountId : formAccount;
     applySingleNote();
     hideNoteSuggest();
@@ -750,7 +750,7 @@
       <p class="hint">{hint || status}</p>
       <div class="list">
         {#if accounts.length === 0}
-          <p class="empty">No accounts yet. Add one in Card settings, or import the 2018-2026 Excel files.</p>
+          <p class="empty">No accounts yet. Add one in Card settings, or import a ledger file.</p>
         {:else if view === "side-by-side"}
           <div class="cols">
             {#each accounts as item}
