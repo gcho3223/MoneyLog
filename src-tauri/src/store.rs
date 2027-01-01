@@ -2,6 +2,7 @@ use crate::db::{category_group, color_for, new_id, normalize_category, now, Ledg
 use crate::money::parse_amount;
 use crate::types::*;
 use rusqlite::params;
+use std::collections::HashMap;
 
 pub fn save_entry(ledger: &Ledger, input: EntryInput) -> Result<Entry, String> {
     let account = ledger.accounts(true)?.into_iter().find(|a| a.id == input.account_id).ok_or("Choose an account.")?;
@@ -45,6 +46,42 @@ pub fn save_entry(ledger: &Ledger, input: EntryInput) -> Result<Entry, String> {
 pub fn delete_entry(ledger: &Ledger, id: &str) -> Result<(), String> {
     ledger.conn.execute("UPDATE entries SET deleted = 1, updated_at = ?2 WHERE id = ?1", params![id, now()]).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+pub fn note_contents(ledger: &Ledger) -> Result<Vec<String>, String> {
+    let mut stmt = ledger.conn.prepare(
+        "SELECT e.content, COALESCE(c.name, ''), e.date, e.updated_at
+         FROM entries e
+         LEFT JOIN categories c ON c.id = e.category_id
+         WHERE e.deleted = 0",
+    ).map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))
+    }).map_err(|e| e.to_string())?;
+    let mut notes: HashMap<String, (i64, String, String)> = HashMap::new();
+    for row in rows {
+        let (content, category_name, date, updated_at) = row.map_err(|e| e.to_string())?;
+        let text = content.trim();
+        if text.is_empty() || text == category_name.trim() {
+            continue;
+        }
+        let key = text.to_string();
+        let stamp = format!("{date} {updated_at}");
+        match notes.get_mut(&key) {
+            Some((count, last, _)) => {
+                *count += 1;
+                if stamp > *last {
+                    *last = stamp;
+                }
+            }
+            None => {
+                notes.insert(key, (1, stamp, text.to_string()));
+            }
+        }
+    }
+    let mut items: Vec<_> = notes.into_values().collect();
+    items.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)).then(a.2.cmp(&b.2)));
+    Ok(items.into_iter().map(|item| item.2).collect())
 }
 
 pub fn save_account(ledger: &Ledger, mut account: Account) -> Result<Account, String> {

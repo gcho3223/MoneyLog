@@ -45,6 +45,11 @@ aside [aria-pressed="true"] { background: #0c5c46; color: #fff; }
 form.entry { display: grid; grid-template-columns: 110px minmax(0, 1fr) 120px 78px minmax(0, .7fr) auto auto; margin: 12px 0 4px; border: 1.5px solid #0c5c46; border-radius: 8px; overflow: hidden; flex: none; }
 form.entry > * { padding: 8px 10px; min-width: 0; border: 0; border-right: 1px solid #e2dfd7; background: #fff; }
 form.entry button { color: #0c5c46; font-weight: 700; }
+.note-field { padding: 0; display: flex; }
+.note-field input { width: 100%; min-width: 0; border: 0; padding: 8px 10px; background: #fff; }
+.note-suggest { position: fixed; z-index: 20; margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1.5px solid #0c5c46; border-radius: 6px; max-height: 220px; overflow: auto; box-shadow: 0 8px 18px rgba(35, 33, 30, 0.14); }
+.note-suggest button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; color: #23211e; font-weight: 400; }
+.note-suggest button[aria-selected="true"], .note-suggest button:hover { background: #fbe6db; }
 .side-by-side form.entry { grid-template-columns: 120px 110px minmax(0, 1fr) 120px 78px minmax(0, .7fr) auto auto; }
 .hint { color: #b02a12; min-height: 18px; font-size: 12px; flex: none; margin: 0; }
 .list { overflow: auto; min-height: 0; flex: 1; padding-bottom: 16px; }

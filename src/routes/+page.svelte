@@ -25,6 +25,11 @@
   let formAmount = $state("");
   let formCurrency = $state("KRW");
   let formRemark = $state("");
+  let noteCatalog = $state<string[]>([]);
+  let noteOpen = $state(false);
+  let noteIndex = $state(-1);
+  let noteInput = $state<HTMLInputElement | null>(null);
+  let noteBox = $state({ left: 0, top: 0, width: 180 });
   let openingText = $state("");
   let preview = $state<import("$lib/types").ImportPreview | null>(null);
   let importFolder = $state("");
@@ -90,6 +95,16 @@
   const yearKind = $derived("utility");
   const yearSeries = $derived(utilitySeries);
   const yearMax = $derived(utilityMax);
+  const noteSuggestions = $derived.by(() => {
+    const query = formContent.trim().toLowerCase();
+    if (!query) return [];
+    return noteCatalog
+      .filter((note) => {
+        const value = note.toLowerCase();
+        return value.startsWith(query) && value !== query;
+      })
+      .slice(0, 8);
+  });
 
   onMount(() => { void start(); });
   $effect(() => { screen; view; tip = null; });
@@ -105,6 +120,7 @@
       day = Number(today.slice(8, 10));
       accountId = boot.settings.lastAccountId || boot.accounts.find((a) => !a.hidden)?.id || "";
       formCategory = categories[0]?.id ?? "";
+      await reloadNotes();
       await reloadMonth();
       await invoke("mark_startup", { ms: Math.round(performance.now() - started) });
       boot = await invoke<Bootstrap>("bootstrap");
@@ -130,7 +146,64 @@
 
   async function refreshBoot() {
     boot = await invoke<Bootstrap>("bootstrap");
+    await reloadNotes();
     await reloadMonth();
+  }
+
+  async function reloadNotes() {
+    try {
+      noteCatalog = await invoke<string[]>("list_notes");
+    } catch {
+      noteCatalog = [];
+    }
+  }
+
+  function placeNoteSuggest() {
+    if (!noteInput) return;
+    const box = noteInput.getBoundingClientRect();
+    noteBox = { left: box.left, top: box.bottom + 2, width: Math.max(box.width, 160) };
+  }
+
+  function showNoteSuggest() {
+    placeNoteSuggest();
+    noteOpen = noteSuggestions.length > 0;
+    if (!noteOpen) noteIndex = -1;
+    else if (noteIndex >= noteSuggestions.length) noteIndex = noteSuggestions.length - 1;
+  }
+
+  function hideNoteSuggest() {
+    noteOpen = false;
+    noteIndex = -1;
+  }
+
+  function pickNote(note: string) {
+    formContent = note;
+    hideNoteSuggest();
+    noteInput?.focus();
+  }
+
+  function applySingleNote() {
+    if (noteSuggestions.length === 1) formContent = noteSuggestions[0];
+  }
+
+  function onNoteKey(event: KeyboardEvent) {
+    if (!noteOpen || noteSuggestions.length === 0) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      noteIndex = noteIndex < noteSuggestions.length - 1 ? noteIndex + 1 : 0;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      noteIndex = noteIndex > 0 ? noteIndex - 1 : noteSuggestions.length - 1;
+    } else if (event.key === "Tab") {
+      formContent = noteSuggestions[noteIndex >= 0 ? noteIndex : 0];
+      hideNoteSuggest();
+    } else if (event.key === "Enter" && (noteIndex >= 0 || noteSuggestions.length === 1)) {
+      event.preventDefault();
+      formContent = noteSuggestions[noteIndex >= 0 ? noteIndex : 0];
+      hideNoteSuggest();
+    } else if (event.key === "Escape") {
+      hideNoteSuggest();
+    }
   }
 
   function cat(id: string) { return boot?.categories.find((c) => c.id === id); }
@@ -243,6 +316,8 @@
     event.preventDefault();
     if (!account && view === "single") { hint = "Add an account or import Excel first."; return; }
     const target = view === "single" ? accountId : formAccount;
+    applySingleNote();
+    hideNoteSuggest();
     try {
       await invoke("save_entry", { input: {
         id: editing, date: iso(year, month, day), accountId: target, categoryId: formCategory,
@@ -527,7 +602,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") { editing = null; clearPieFocus(); clearChartFocus(); } }} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape") { editing = null; hideNoteSuggest(); clearPieFocus(); clearChartFocus(); } }} />
 
 {#if !boot}
   <p class="empty">Opening the ledger.</p>
@@ -618,7 +693,22 @@
           <select bind:value={formAccount} aria-label="Account">{#each accounts as item}<option value={item.id}>{item.name}</option>{/each}</select>
         {/if}
         <select bind:value={formCategory} aria-label="Category" onchange={() => { if (formCategory === "__add__") { formCategory = categories[0]?.id ?? ""; screen = "categories"; } }}>{#each categories as item}<option value={item.id}>{mark(item.name)} {label(item.name)}</option>{/each}<option value="__add__">Add category…</option></select>
-        <input bind:value={formContent} placeholder="Note" aria-label="Note" />
+        <div class="note-field">
+          <input
+            bind:this={noteInput}
+            bind:value={formContent}
+            placeholder="Note"
+            aria-label="Note"
+            aria-autocomplete="list"
+            aria-expanded={noteOpen}
+            autocomplete="off"
+            onfocus={showNoteSuggest}
+            oninput={showNoteSuggest}
+            oncompositionend={showNoteSuggest}
+            onkeydown={onNoteKey}
+            onblur={() => setTimeout(hideNoteSuggest, 120)}
+          />
+        </div>
         <input class="num" bind:value={formAmount} placeholder="Spend as -12000" aria-label="Amount" />
         <select bind:value={formCurrency} aria-label="Currency">{#each currencies as code}<option>{code}</option>{/each}</select>
         <input bind:value={formRemark} placeholder="Remark" aria-label="Remark" />
@@ -1118,3 +1208,17 @@
 </div>
 {/if}
 {#if tip}<div class="tip" style={`left:${tip.x}px;top:${tip.y}px`}>{tip.text}</div>{/if}
+{#if noteOpen && noteSuggestions.length}
+  <ul class="note-suggest" role="listbox" aria-label="Note suggestions" style={`left:${noteBox.left}px;top:${noteBox.top}px;width:${noteBox.width}px`}>
+    {#each noteSuggestions as note, index}
+      <li>
+        <button
+          type="button"
+          role="option"
+          aria-selected={index === noteIndex}
+          onmousedown={(event) => { event.preventDefault(); pickNote(note); }}
+        >{note}</button>
+      </li>
+    {/each}
+  </ul>
+{/if}

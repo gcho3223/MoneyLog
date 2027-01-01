@@ -7,6 +7,9 @@ pub fn parse_amount(text: &str, currency: &str) -> Result<i64, String> {
     if cleaned.is_empty() {
         return Err("Enter an amount.".into());
     }
+    if looks_like_formula(&cleaned) {
+        return parse_formula_amount(&cleaned, currency);
+    }
     let negative = cleaned.starts_with('-');
     let body = cleaned.trim_start_matches(['+', '-']);
     if body.is_empty() || body.chars().filter(|c| *c == '.').count() > 1 || !body.chars().all(|c| c.is_ascii_digit() || c == '.') {
@@ -41,6 +44,28 @@ pub fn parse_amount(text: &str, currency: &str) -> Result<i64, String> {
         return Err("Amount cannot be 0.".into());
     }
     Ok(if negative { -minor } else { minor })
+}
+
+fn looks_like_formula(cleaned: &str) -> bool {
+    let body = cleaned.trim_start_matches(['+', '-']);
+    body.chars().any(|c| matches!(c, '+' | '-' | '*' | '/' | '(' | ')'))
+}
+
+fn parse_formula_amount(cleaned: &str, currency: &str) -> Result<i64, String> {
+    let value = eval_formula(cleaned).ok_or_else(|| "Enter a number. Use -12000 for spending and 12000 for income.".to_string())?;
+    if !value.is_finite() {
+        return Err("Enter a number. Use -12000 for spending and 12000 for income.".into());
+    }
+    let scaled = value * scale(currency) as f64;
+    let rounded = scaled.round();
+    if rounded > i64::MAX as f64 || rounded < i64::MIN as f64 {
+        return Err("Amount is too large.".into());
+    }
+    let minor = rounded as i64;
+    if minor == 0 {
+        return Err("Amount cannot be 0.".into());
+    }
+    Ok(minor)
 }
 
 pub fn from_excel_number(value: f64, currency: &str) -> i64 {
@@ -131,6 +156,15 @@ mod tests {
         assert_eq!(parse_amount("-12,000", "KRW").unwrap(), -12000);
         assert_eq!(parse_amount("18.32", "EUR").unwrap(), 1832);
         assert!(parse_amount("abc", "KRW").is_err());
+        assert_eq!(parse_amount("6+4", "KRW").unwrap(), 10);
+        assert_eq!(parse_amount("1000+500", "KRW").unwrap(), 1500);
+        assert_eq!(parse_amount("(6+4)*2", "KRW").unwrap(), 20);
+        assert_eq!(parse_amount("-6-4", "KRW").unwrap(), -10);
+        assert_eq!(parse_amount("-(6+4)", "KRW").unwrap(), -10);
+        assert_eq!(parse_amount("6.4+3.3", "KRW").unwrap(), 10);
+        assert_eq!(parse_amount("1.10+0.22", "EUR").unwrap(), 132);
+        assert!(parse_amount("6+", "KRW").is_err());
+        assert!(parse_amount("6/0", "KRW").is_err());
     }
 
     #[test]

@@ -43,6 +43,11 @@ pub fn get_month(state: State<AppState>, year: i64, month: i64) -> Result<MonthV
 }
 
 #[tauri::command]
+pub fn list_notes(state: State<AppState>) -> Result<Vec<String>, String> {
+    with_ledger(&state, store::note_contents)
+}
+
+#[tauri::command]
 pub fn get_year(state: State<AppState>, year: i64) -> Result<YearView, String> {
     with_ledger(&state, |ledger| calc::year_view(ledger, year))
 }

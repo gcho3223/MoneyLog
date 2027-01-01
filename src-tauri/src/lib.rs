@@ -45,6 +45,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
             commands::get_month,
+            commands::list_notes,
             commands::get_year,
             commands::save_entry,
             commands::delete_entry,
