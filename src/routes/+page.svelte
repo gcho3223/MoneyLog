@@ -10,7 +10,7 @@
   let boot = $state<Bootstrap | null>(null);
   let monthView = $state<MonthView | null>(null);
   let yearView = $state<YearView | null>(null);
-  let screen = $state<"month" | "year" | "hobby" | "utility" | "accounts" | "categories" | "rates" | "import" | "backup" | "update">("month");
+  let screen = $state<"month" | "year" | "hobby" | "utility" | "accounts" | "categories" | "rates" | "backup" | "update">("month");
   let view = $state<"single" | "side-by-side">("single");
   let year = $state(new Date().getFullYear());
   let month = $state(new Date().getMonth() + 1);
@@ -31,8 +31,6 @@
   let noteInput = $state<HTMLInputElement | null>(null);
   let noteBox = $state({ left: 0, top: 0, width: 180 });
   let openingText = $state("");
-  let preview = $state<import("$lib/types").ImportPreview | null>(null);
-  let importFolder = $state("");
   let backups = $state<import("$lib/types").BackupInfo[]>([]);
   let tip = $state<{ x: number; y: number; text: string } | null>(null);
   let newAccount = $state("");
@@ -412,21 +410,6 @@
     status = `Imported ${merged} rows from the file.`;
   }
 
-  async function chooseExcelImport() {
-    const folder = await open({ directory: true, title: "Folder with ledger Excel files" });
-    if (!folder || Array.isArray(folder)) return;
-    importFolder = folder;
-    preview = await invoke("preview_import", { folder });
-    screen = "import";
-  }
-
-  async function confirmImport() {
-    if (!importFolder) return;
-    preview = await invoke("commit_import", { folder: importFolder });
-    await refreshBoot();
-    status = `Imported ${preview?.entryCount ?? 0} rows.`;
-  }
-
   async function chooseExport() {
     const path = await save({ defaultPath: `ledger-${year}.json`, filters: [{ name: "Ledger", extensions: ["json"] }] });
     if (!path) return;
@@ -674,8 +657,7 @@
       <button aria-pressed={screen === "accounts"} onclick={() => screen = "accounts"}>Card settings</button>
       <button aria-pressed={screen === "categories"} onclick={() => screen = "categories"}>Category settings</button>
       <button aria-pressed={screen === "rates"} onclick={() => screen = "rates"}>Currency</button>
-      <button onclick={chooseImport}>Import ledger</button>
-      <button onclick={chooseExcelImport}>Import Excel</button>
+      <button onclick={chooseImport}>Import</button>
       <button onclick={chooseExport}>Export</button>
       <button aria-pressed={screen === "backup"} onclick={openBackup}>Backup</button>
       <button aria-pressed={screen === "update"} onclick={openUpdate}>Update</button>
@@ -1211,22 +1193,6 @@
             </div>
           </section>
         {/each}
-      {:else if screen === "import"}
-        <h1>Import Excel</h1>
-        <p>{preview?.files.join(", ")}</p>
-        <p>{preview?.entryCount ?? 0} new rows, {preview?.skippedExisting ?? 0} already imported.</p>
-        {#if preview?.issues.length}
-          <h2>Unread rows</h2>
-          <ul>{#each preview.issues as issue}<li>{issue.file} {issue.sheet} {issue.row} {issue.message}</li>{/each}</ul>
-        {/if}
-        {#if preview?.diffs.length}
-          <h2>Accounts that differ from the Excel balance</h2>
-          <table class="table">
-            <thead><tr><th>File</th><th>Month</th><th>Account</th><th>Calculated</th><th>Excel</th></tr></thead>
-            <tbody>{#each preview.diffs as diff}<tr><td>{diff.file}</td><td>{diff.sheet}</td><td>{diff.account}</td><td>{diff.computed}</td><td>{diff.excel}</td></tr>{/each}</tbody>
-          </table>
-        {/if}
-        <button class="primary" onclick={confirmImport}>Import these rows</button>
       {:else if screen === "backup"}
         <h1>Backup and sync</h1>
         <p>The ledger is saved on this computer as soon as you add or edit a row. Save writes a copy to the Drive folder when one is chosen. Refresh reads the other computers' files from that folder.</p>

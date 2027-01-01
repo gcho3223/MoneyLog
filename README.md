@@ -8,7 +8,7 @@ MoneyLog is a household ledger for recording spending and checking how much was 
 - Shows daily spending and the balance on the monthly screen.
 - Shows monthly spending on Year analysis as stacked bars and trend lines by category.
 - Shows hobby and utility spending on their own screens.
-- Imports older Excel ledger files.
+- Imports a ledger JSON file.
 - Backs up the ledger once a day, and again on the first day of each month.
 
 ## Where data is saved
