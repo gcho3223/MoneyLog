@@ -14,18 +14,3 @@ MoneyLog is a household ledger for recording spending and checking how much was 
 ## Where data is saved
 
 The ledger is saved in the `가계부/MoneyLog` folder on the desktop. Backups are in the `backups` folder inside it.
-
-## Development
-
-Node.js and Rust are required.
-
-```bash
-npm install
-npm run tauri dev
-```
-
-To build the installer:
-
-```bash
-npm run tauri build
-```
