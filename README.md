@@ -17,4 +17,4 @@ The ledger is saved in the `가계부/MoneyLog` folder on the desktop. Backups a
 
 ## Updates
 
-Open **Update** in the left menu, then install the latest GitHub release. The ledger stays in the same folder. Versions before the Update button still need one manual install of a newer setup file. After that, later versions can be installed from inside the app.
+Open **Update** in the left menu, then install the latest GitHub release. Windows uses the setup file, and Mac uses the disk image for that Mac. The ledger stays in the same folder. Versions before the Update button, and Mac builds before 1.0.3, still need one manual install of a newer file. After that, later versions can be installed from inside the app.
