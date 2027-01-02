@@ -22,14 +22,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let dir = ledger_dir(&app)?;
-            let ledger = Ledger::open(&dir.join("ledger.sqlite"))?;
+            let mut ledger = Ledger::open(&dir.join("ledger.sqlite"))?;
             let backup_dir = dir.join("backups");
             let current_backup = ledger.settings()?.backup_folder;
             if current_backup.trim().is_empty() || current_backup.contains("com.moneyplanner.app") {
                 ledger.set_meta("backup_folder", &backup_dir.to_string_lossy())?;
             }
-            let _ = sync::backup_if_needed(&ledger);
+            let _ = sync::adopt_newer_snapshot(&mut ledger);
             let _ = sync::merge_folder(&ledger);
+            let _ = sync::backup_if_needed(&ledger);
             ledger.set_meta("startup_ms", &started.elapsed().as_millis().to_string())?;
             app.manage(AppState { ledger: Mutex::new(ledger) });
             Ok(())
@@ -38,6 +39,7 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
                 if let Some(state) = window.try_state::<AppState>() {
                     if let Ok(ledger) = state.ledger.lock() {
+                        let _ = sync::write_snapshot_backup(&ledger);
                         let _ = sync::write_device_file(&ledger);
                     }
                 }

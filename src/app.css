@@ -82,12 +82,12 @@ circle.on { stroke: #23211e; stroke-width: 2; }
 .yeargrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; margin: 12px 0 18px; }
 .yeargrid h2 { margin: 0 0 6px; font-size: 14px; }
 .yeargrid .chart { height: 180px; }
-.ratecard { border: 1px solid #cfcabe; border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; }
+.ratecard { border: 1px solid #cfcabe; border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; min-width: 0; }
 .ratehead { display: flex; justify-content: space-between; align-items: center; }
 .ratehead h2 { margin: 0; font-size: 16px; }
-.rategrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.rategrid label { display: grid; gap: 4px; font-size: 12px; color: #6d685e; }
-.rategrid input { background: #efede7; border: 0; border-radius: 6px; padding: 6px 8px; min-height: 30px; }
+.rategrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 10px; min-width: 0; }
+.rategrid label { display: grid; gap: 4px; font-size: 12px; color: #6d685e; min-width: 0; }
+.rategrid input { width: 100%; min-width: 0; background: #efede7; border: 0; border-radius: 6px; padding: 6px 8px; min-height: 30px; }
 .side-by-side .work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
 .side-by-side .pies { border: 0; border-top: 1px solid #23211e; grid-template-columns: 1fr 1fr; gap: 0 40px; padding: 10px 22px; }
 .side-by-side .pies section { grid-template-columns: 120px minmax(0, 1fr); gap: 4px 22px; align-items: center; }
@@ -111,7 +111,7 @@ circle.on { stroke: #23211e; stroke-width: 2; }
 .months select { font-weight: 700; }
 .months button:hover { background: #e2dfd5; }
 .months [aria-pressed="true"] { background: #0c5c46; color: #fff; font-weight: 700; }
-.panel { padding: 22px 28px; overflow: auto; min-height: 0; }
+.panel { padding: 22px 28px; overflow: auto; min-width: 0; min-height: 0; }
 .panel h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.03em; }
 .panel p { margin: 0 0 12px; color: #6d685e; }
 .chart { width: 100%; height: 280px; }

@@ -10,6 +10,20 @@ pub struct Ledger {
     pub path: PathBuf,
 }
 
+#[derive(Clone)]
+struct SeedRow {
+    id: String,
+    name: String,
+    kind: String,
+    grp: String,
+    emoji: String,
+    color: String,
+    sort_order: i64,
+    hidden: i64,
+    updated_at: String,
+    deleted: i64,
+}
+
 impl Ledger {
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent() {
@@ -20,6 +34,7 @@ impl Ledger {
         let ledger = Self { conn, path: path.to_path_buf() };
         ledger.migrate()?;
         ledger.seed()?;
+        ledger.align_seed_categories()?;
         ledger.fill_default_emoji()?;
         ledger.distinguish_account_colors()?;
         Ok(ledger)
@@ -88,40 +103,14 @@ impl Ledger {
     fn seed(&self) -> Result<(), String> {
         let count: i64 = self.conn.query_row("SELECT COUNT(*) FROM categories", [], |r| r.get(0)).map_err(|e| e.to_string())?;
         if count == 0 {
-            let seeds = [
-                ("식비", "expense", "living", "#e2682c"),
-                ("담배", "expense", "living", "#77716a"),
-                ("기타", "expense", "living", "#0c5c46"),
-                ("교통비", "expense", "living", "#8b9a5b"),
-                ("주유비", "expense", "living", "#5b7fa6"),
-                ("통신비", "expense", "living", "#8c4a63"),
-                ("공과금", "expense", "utility", "#d9a928"),
-                ("월세", "expense", "utility", "#b0893e"),
-                ("바이크", "expense", "hobby", "#0c5c46"),
-                ("뷰티/패션", "expense", "hobby", "#8c4a63"),
-                ("뷰티/헬스", "expense", "hobby", "#8c4a63"),
-                ("엔터테인먼트", "expense", "hobby", "#5b7fa6"),
-                ("도서", "expense", "hobby", "#d9a928"),
-                ("레고", "expense", "hobby", "#c45c26"),
-                ("여행", "expense", "hobby", "#3d6b8c"),
-                ("위스키", "expense", "hobby", "#7a4b2a"),
-                ("급여", "income", "income", "#0e7a4d"),
-                ("입금", "income", "income", "#0e7a4d"),
-                ("이체", "transfer", "transfer", "#3b3935"),
-                ("저금", "transfer", "transfer", "#3b3935"),
-                ("환전", "transfer", "transfer", "#3b3935"),
-                ("카드값", "transfer", "transfer", "#3b3935"),
-                ("생활비", "transfer", "transfer", "#3b3935"),
-                ("확인", "transfer", "transfer", "#474b55"),
-                ("잔고확인", "transfer", "transfer", "#474b55"),
-            ];
-            for (i, (name, kind, grp, color)) in seeds.iter().enumerate() {
+            for (i, (id, name, kind, grp, color)) in SEED_CATEGORIES.iter().enumerate() {
                 self.conn.execute(
                     "INSERT INTO categories (id, name, kind, grp, color, sort_order, hidden, updated_at, deleted) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, 0)",
-                    params![Uuid::new_v4().to_string(), name, kind, grp, color, i as i64, now()],
+                    params![id, name, kind, grp, color, i as i64, now()],
                 ).map_err(|e| e.to_string())?;
             }
         }
+        self.align_seed_categories()?;
         if self.meta("device_id")?.is_none() {
             self.set_meta("device_id", &Uuid::new_v4().to_string())?;
         }
@@ -136,6 +125,63 @@ impl Ledger {
             self.set_meta("groups", "living,hobby,utility,income,transfer")?;
         }
         Ok(())
+    }
+
+    pub fn align_seed_categories(&self) -> Result<(), String> {
+        for (seed_id, name, _, _, _) in SEED_CATEGORIES {
+            let mut rows = self.seed_rows(seed_id, name)?;
+            if let Some(seed) = rows.iter().find(|row| row.id == *seed_id) {
+                if seed.name != *name {
+                    rows.retain(|row| row.id == *seed_id);
+                }
+            }
+            if rows.is_empty() {
+                continue;
+            }
+            rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+            let winner = rows[0].clone();
+            let seed_exists = rows.iter().any(|row| row.id == *seed_id);
+            if seed_exists {
+                self.conn.execute(
+                    "UPDATE categories SET name = ?2, kind = ?3, grp = ?4, emoji = ?5, color = ?6, sort_order = ?7, hidden = ?8, updated_at = ?9, deleted = ?10 WHERE id = ?1",
+                    params![seed_id, winner.name, winner.kind, winner.grp, winner.emoji, winner.color, winner.sort_order, winner.hidden, winner.updated_at, winner.deleted],
+                ).map_err(|e| e.to_string())?;
+            } else {
+                self.conn.execute(
+                    "INSERT INTO categories (id, name, kind, grp, emoji, color, sort_order, hidden, updated_at, deleted) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![seed_id, winner.name, winner.kind, winner.grp, winner.emoji, winner.color, winner.sort_order, winner.hidden, winner.updated_at, winner.deleted],
+                ).map_err(|e| e.to_string())?;
+            }
+            for row in rows.iter().filter(|row| row.id != *seed_id) {
+                self.conn.execute(
+                    "UPDATE entries SET category_id = ?2 WHERE category_id = ?1",
+                    params![row.id, seed_id],
+                ).map_err(|e| e.to_string())?;
+                self.conn.execute("DELETE FROM categories WHERE id = ?1", params![row.id]).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn seed_rows(&self, seed_id: &str, name: &str) -> Result<Vec<SeedRow>, String> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, kind, grp, emoji, color, sort_order, hidden, updated_at, deleted FROM categories WHERE id = ?1 OR name = ?2",
+        ).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map(params![seed_id, name], |r| {
+            Ok(SeedRow {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                kind: r.get(2)?,
+                grp: r.get(3)?,
+                emoji: r.get(4)?,
+                color: r.get(5)?,
+                sort_order: r.get(6)?,
+                hidden: r.get(7)?,
+                updated_at: r.get(8)?,
+                deleted: r.get(9)?,
+            })
+        }).map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
     }
 
     pub fn groups(&self) -> Result<Vec<String>, String> {
@@ -251,6 +297,38 @@ pub fn now() -> String {
 
 pub fn new_id() -> String {
     Uuid::new_v4().to_string()
+}
+
+pub const SEED_CATEGORIES: &[(&str, &str, &str, &str, &str)] = &[
+    ("seed-food", "식비", "expense", "living", "#e2682c"),
+    ("seed-cigarette", "담배", "expense", "living", "#77716a"),
+    ("seed-other", "기타", "expense", "living", "#0c5c46"),
+    ("seed-transit", "교통비", "expense", "living", "#8b9a5b"),
+    ("seed-fuel", "주유비", "expense", "living", "#5b7fa6"),
+    ("seed-phone", "통신비", "expense", "living", "#8c4a63"),
+    ("seed-utility", "공과금", "expense", "utility", "#d9a928"),
+    ("seed-rent", "월세", "expense", "utility", "#b0893e"),
+    ("seed-bike", "바이크", "expense", "hobby", "#0c5c46"),
+    ("seed-beauty-fashion", "뷰티/패션", "expense", "hobby", "#8c4a63"),
+    ("seed-beauty-health", "뷰티/헬스", "expense", "hobby", "#8c4a63"),
+    ("seed-entertainment", "엔터테인먼트", "expense", "hobby", "#5b7fa6"),
+    ("seed-books", "도서", "expense", "hobby", "#d9a928"),
+    ("seed-lego", "레고", "expense", "hobby", "#c45c26"),
+    ("seed-travel", "여행", "expense", "hobby", "#3d6b8c"),
+    ("seed-whisky", "위스키", "expense", "hobby", "#7a4b2a"),
+    ("seed-salary", "급여", "income", "income", "#0e7a4d"),
+    ("seed-deposit", "입금", "income", "income", "#0e7a4d"),
+    ("seed-transfer", "이체", "transfer", "transfer", "#3b3935"),
+    ("seed-savings", "저금", "transfer", "transfer", "#3b3935"),
+    ("seed-exchange", "환전", "transfer", "transfer", "#3b3935"),
+    ("seed-card", "카드값", "transfer", "transfer", "#3b3935"),
+    ("seed-living-cost", "생활비", "transfer", "transfer", "#3b3935"),
+    ("seed-check", "확인", "transfer", "transfer", "#474b55"),
+    ("seed-balance-check", "잔고확인", "transfer", "transfer", "#474b55"),
+];
+
+pub fn seed_id_for_name(name: &str) -> Option<&'static str> {
+    SEED_CATEGORIES.iter().find(|row| row.1 == name).map(|row| row.0)
 }
 
 fn map_account(r: &rusqlite::Row) -> rusqlite::Result<Account> {

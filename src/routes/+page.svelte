@@ -643,7 +643,7 @@
   <div class="shell">
     <aside>
       <p class="cap">Year</p>
-      <button aria-pressed={screen === "year"} onclick={async () => { screen = "year"; clearChartFocus(); yearView = await invoke("get_year", { year }); }}>Year analysis</button>
+      <button aria-pressed={screen === "year"} onclick={async () => { screen = "year"; clearChartFocus(); yearView = await invoke("get_year", { year }); }}>Year Analysis</button>
       <button aria-pressed={screen === "hobby"} onclick={async () => { screen = "hobby"; clearChartFocus(); yearView = await invoke("get_year", { year }); }}>Hobby</button>
       <button aria-pressed={screen === "utility"} onclick={async () => { screen = "utility"; clearChartFocus(); yearView = await invoke("get_year", { year }); }}>Utilities</button>
       <p class="cap">Cards and Accounts : {MONTHS[month - 1]}</p>
@@ -875,7 +875,7 @@
   {:else}
     <div class="panel">
       {#if screen === "year" || screen === "hobby" || screen === "utility"}
-        <h1>{year} {screen === "year" ? "year analysis" : screen === "hobby" ? "hobby" : "utilities"}</h1>
+        <h1>{screen === "year" ? `Spending Analysis: ${year}` : `${year} ${screen === "hobby" ? "hobby" : "utilities"}`}</h1>
         {#if yearView?.missingRateMonths.length}
           <p>Months without a rate: {yearView.missingRateMonths.map((m) => MONTHS[m - 1]).join(", ")}. Foreign amounts in those months are left out of the KRW totals.</p>
         {/if}
@@ -1195,11 +1195,11 @@
         {/each}
       {:else if screen === "backup"}
         <h1>Backup and sync</h1>
-        <p>The ledger is saved on this computer as soon as you add or edit a row. Save writes a copy to the Drive folder when one is chosen. Refresh reads the other computers' files from that folder.</p>
+        <p>The ledger is saved on this computer as soon as you add or edit a row. Save writes a timestamped copy to the backup folder and the Drive folder. Refresh loads the newest Drive file, including a file saved on the other computer.</p>
         <p>Drive folder: {boot.settings.driveFolder || "Not chosen yet"}</p>
         <p>Ledger folder: {boot.settings.dataFolder}</p>
         <p>Local backup: {boot.settings.backupFolder}</p>
-        <p>A local copy is kept once a day for 30 days, plus one copy on the first day of each month. Restore replaces the current ledger with that copy.</p>
+        <p>Each save writes ledger-yyyymmdd-hhmmss-OS.sqlite to the backup folder and the Drive folder. The newest file is used when this computer opens or refreshes. Copies older than 30 days are removed, and the first day of each month keeps one extra copy. Restore replaces the current ledger with that copy.</p>
         <div class="stack">
           <button class="primary" onclick={chooseDrive}>Choose Drive folder</button>
           <button class="primary" onclick={chooseBackupFolder}>Choose backup folder</button>

@@ -223,32 +223,41 @@ pub fn import_file(state: State<AppState>, path: String) -> Result<i64, String> 
 
 #[tauri::command]
 pub fn save_now(state: State<AppState>) -> Result<SyncResult, String> {
-    with_ledger(&state, |ledger| {
-        sync::backup_if_needed(ledger)?;
-        let wrote = sync::write_device_file(ledger)?;
-        Ok(SyncResult {
-            merged: 0,
-            wrote,
-            message: if wrote { "Saved to the Drive folder.".into() } else { "No Drive folder yet. Saved on this computer.".into() },
-        })
+    let mut ledger = state.ledger.lock().map_err(|_| "Could not open the ledger.".to_string())?;
+    let dirty = ledger.meta("dirty")?.unwrap_or_default() == "1";
+    if !dirty {
+        let _ = sync::adopt_newer_snapshot(&mut ledger);
+    }
+    sync::write_snapshot_backup(&ledger)?;
+    let wrote = sync::write_device_file(&ledger)?;
+    Ok(SyncResult {
+        merged: 0,
+        wrote,
+        message: if wrote { "Saved to the Drive folder.".into() } else { "No Drive folder yet. Saved on this computer.".into() },
     })
 }
 
 #[tauri::command]
 pub fn refresh_sync(state: State<AppState>) -> Result<SyncResult, String> {
-    with_ledger(&state, |ledger| {
-        let merged = sync::merge_folder(ledger)?;
-        Ok(SyncResult { merged, wrote: false, message: format!("Applied {merged} rows from other devices.") })
-    })
+    let mut ledger = state.ledger.lock().map_err(|_| "Could not open the ledger.".to_string())?;
+    let adopted = sync::adopt_newer_snapshot(&mut ledger)?;
+    let merged = sync::merge_folder(&ledger)?;
+    sync::write_snapshot_backup(&ledger)?;
+    let message = if adopted {
+        "Loaded the newest Drive backup.".into()
+    } else {
+        format!("Applied {merged} rows from other devices.")
+    };
+    Ok(SyncResult { merged, wrote: false, message })
 }
 
 #[tauri::command]
 pub fn startup_sync(state: State<AppState>) -> Result<SyncResult, String> {
-    with_ledger(&state, |ledger| {
-        sync::backup_if_needed(ledger)?;
-        let merged = sync::merge_folder(ledger).unwrap_or(0);
-        Ok(SyncResult { merged, wrote: false, message: String::new() })
-    })
+    let mut ledger = state.ledger.lock().map_err(|_| "Could not open the ledger.".to_string())?;
+    let _ = sync::adopt_newer_snapshot(&mut ledger);
+    let merged = sync::merge_folder(&ledger).unwrap_or(0);
+    sync::backup_if_needed(&ledger)?;
+    Ok(SyncResult { merged, wrote: false, message: String::new() })
 }
 
 #[tauri::command]
@@ -288,6 +297,7 @@ pub async fn check_update() -> Result<UpdateInfo, String> {
 pub async fn install_update(app: tauri::AppHandle, state: State<'_, AppState>, download_url: String, file_name: String) -> Result<(), String> {
     {
         let ledger = state.ledger.lock().map_err(|_| "Could not open the ledger.".to_string())?;
+        let _ = sync::write_snapshot_backup(&ledger);
         let _ = sync::write_device_file(&ledger);
     }
     tauri::async_runtime::spawn_blocking(move || update::install_update(&download_url, &file_name))

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MoneyLog",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "identifier": "com.moneyplanner.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -26,6 +26,9 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "app", "dmg"],
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "windows": {
       "wix": {
         "language": "ko-KR"
