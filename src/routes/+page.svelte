@@ -25,6 +25,7 @@
   let formAmount = $state("");
   let formCurrency = $state("KRW");
   let formRemark = $state("");
+  let formDate = $state("");
   let noteCatalog = $state<string[]>([]);
   let noteOpen = $state(false);
   let noteIndex = $state(-1);
@@ -109,6 +110,7 @@
 
   onMount(() => { void start(); });
   $effect(() => { screen; view; tip = null; });
+  $effect(() => { if (!editing) formDate = iso(year, month, day); });
 
   async function start() {
     try {
@@ -119,6 +121,7 @@
       year = Number(today.slice(0, 4));
       month = Number(today.slice(5, 7));
       day = Number(today.slice(8, 10));
+      formDate = today;
       accountId = boot.settings.lastAccountId || boot.accounts.find((a) => !a.hidden)?.id || "";
       formCategory = categories[0]?.id ?? "";
       await reloadNotes();
@@ -321,13 +324,15 @@
     applySingleNote();
     hideNoteSuggest();
     try {
+      const savedDate = formDate || iso(year, month, day);
       await invoke("save_entry", { input: {
-        id: editing, date: iso(year, month, day), accountId: target, categoryId: formCategory,
+        id: editing, date: savedDate, accountId: target, categoryId: formCategory,
         content: formContent, amountText: formAmount, currency: formCurrency, remark: formRemark,
         kind: "normal", confirmedText: null
       }});
       editing = null; formContent = ""; formAmount = ""; formRemark = ""; hint = "";
       accountId = target;
+      if (savedDate !== iso(year, month, day)) await pickDate(savedDate);
       await refreshBoot();
     } catch (error) { hint = String(error); }
   }
@@ -341,6 +346,7 @@
     formRemark = entry.remark;
     formCurrency = entry.currency;
     formAmount = entry.kind === "balance_check" ? amountText(entry.confirmedBalance ?? 0, entry.currency) : amountText(entry.amount, entry.currency);
+    formDate = entry.date;
     day = Number(entry.date.slice(8, 10));
     view = "single";
   }
@@ -348,7 +354,7 @@
   async function removeEditing() {
     if (!editing) return;
     await invoke("delete_entry", { id: editing });
-    editing = null; formContent = ""; formAmount = ""; formRemark = "";
+    editing = null; formContent = ""; formAmount = ""; formRemark = ""; formDate = iso(year, month, day);
     await refreshBoot();
   }
 
@@ -721,6 +727,7 @@
         {/each}
       </div>
       <form class="entry" onsubmit={submit}>
+        <input type="date" bind:value={formDate} aria-label="Entry date" />
         {#if view === "side-by-side"}
           <select bind:value={formAccount} aria-label="Account">{#each accounts as item}<option value={item.id}>{item.name}</option>{/each}</select>
         {/if}
