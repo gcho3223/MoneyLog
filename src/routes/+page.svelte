@@ -279,7 +279,7 @@
 
   function monthSpend(id: string) {
     return (monthView?.entries ?? [])
-      .filter((e) => e.accountId === id && spent(e))
+      .filter((e) => e.accountId === id && e.kind === "normal" && e.amount < 0)
       .reduce((s, e) => s + -e.amount, 0);
   }
 
@@ -803,7 +803,7 @@
             <section data-list-day={Number(date.slice(8, 10))}>
               <p class="dayhead">
                 <span>{Number(date.slice(8, 10))}<small>total {signed(rows.filter((e) => e.kind === "normal").reduce((s, e) => s + e.amount, 0), account?.currency)}</small></span>
-                <span>{account?.kind === "credit" ? "used" : "balance"} {account ? won(balanceOn(account.id, Number(date.slice(8, 10))), account.currency) : ""}</span>
+                <span class="daybalance">{account?.kind === "credit" ? "used" : "Balance"} {account ? won(balanceOn(account.id, Number(date.slice(8, 10))), account.currency) : ""}</span>
               </p>
               {#each rows as entry}
                 <div class="row" class:editing={editing === entry.id}>

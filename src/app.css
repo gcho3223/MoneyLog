@@ -55,6 +55,7 @@ form.entry button { color: #0c5c46; font-weight: 700; }
 .list { overflow: auto; min-height: 0; flex: 1; padding-bottom: 16px; }
 .dayhead { display: flex; justify-content: space-between; font-weight: 700; padding: 10px 0 4px; margin: 0; }
 .dayhead small, .row small { color: #6d685e; font-size: 12px; margin-left: 6px; font-weight: 400; }
+.daybalance { font-size: 14px; font-weight: 700; }
 .row { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, .8fr) 110px; align-items: center; padding: 6px 0; border: 0; border-bottom: 1px solid #eeebe4; width: 100%; background: none; text-align: left; }
 .row.editing { background: #fbe6db; }
 .mark { width: 24px; height: 24px; border: 0; border-radius: 6px; background: #efede7; display: grid; place-items: center; font-size: 14px; padding: 0; }
